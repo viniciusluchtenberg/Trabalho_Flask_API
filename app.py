@@ -12,9 +12,5 @@ db.init_app(app)
 
 import routes
 
-import routes
-
-print(app.url_map)
-
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(host='localhost',debug=True) 
