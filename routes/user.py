@@ -4,7 +4,7 @@ from sqlalchemy import asc, desc
 from app import app, db
 from model.user import User
 
-import datetime
+from datetime import datetime, timedelta, timezone
 from jwt import generate_jwt, verify_jwt
 
 @app.route("/users", methods=["GET"])
@@ -13,69 +13,93 @@ def lista_usuarios():
     token = authorization.split(' ')[1] if authorization else None
 
     if not token:
-        return jsonify({'message': 'Token is missing'}), 401
+        return jsonify({'message': 'Está faltando o token'}), 401
 
     payload = verify_jwt(token)
 
     if not payload:
-        return jsonify({'message': 'Token is invalid'}), 401
+        return jsonify({'message': 'Token Inválido'}), 401
 
-    users = User.query.all()
+    usuarios = User.query.all()
 
-    result = [
+    resultado = [
         {
             'id': user.id,
             'username': user.username,
             'email': user.email
         }
-        for user in users
+        for user in usuarios
     ]
 
-    return jsonify(result), 200
+    return jsonify(resultado), 200
 
 @app.route('/register', methods=['POST'])
-def register():
+def registrar():
     data = request.get_json()
 
-    new_user = User(
+    novoUsuario = User(
         username=data['username'],
         email=data['email'],
         password=data['password']
     )
 
-    db.session.add(new_user)
+    db.session.add(novoUsuario)
     db.session.commit()
 
     return jsonify({
-        'id': new_user.id,
-        'username': new_user.username,
-        'email': new_user.email
+        'id': novoUsuario.id,
+        'username': novoUsuario.username,
+        'email': novoUsuario.email
     }), 201
 
 @app.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
 
-    user = User.query.filter_by(
+    usuario = User.query.filter_by(
         username=data['username'],
         password=data['password']
     ).first()
 
-    if user:
+    if usuario:
         payload = {
-            'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=30),
-            'iat': datetime.datetime.utcnow(),
-            'sub': str(user.id)
+            'exp': datetime.now(timezone.utc) + timedelta(minutes=30),
+            'iat': datetime.now(timezone.utc),
+            'sub': str(usuario.id)
         }
 
         token = generate_jwt(payload)
 
         user_json = {
-            'id': user.id,
-            'username': user.username,
-            'email': user.email
+            'id': usuario.id,
+            'username': usuario.username,
+            'email': usuario.email
         }
 
-        return jsonify({"token": token, "user": user_json}), 201
+        return jsonify({"token": token, "usuario": user_json}), 201
 
-    return jsonify({"message": "Invalid username or password"}), 422
+    return jsonify({"message": "Nome de Usuário ou Senha Incorreta"}), 422
+
+
+@app.route('/users/<int:user_id>', methods=['DELETE'])
+def deletar_usuario(user_id):
+    authorization = request.headers.get('Authorization')
+    token = authorization.split(' ')[1] if authorization else None
+
+    if not token:
+        return jsonify({'message': 'Está faltando o Token'}), 401
+
+    payload = verify_jwt(token)
+
+    if not payload:
+        return jsonify({'message': 'Token Inválido'}), 401
+
+    usuario = User.query.get(user_id)
+
+    if not usuario:
+        return jsonify({'message': 'Usuário Não Encontrado'}), 404
+
+    db.session.delete(usuario)
+    db.session.commit()
+
+    return jsonify({'message': 'Usuário deletado com Sucesso'}), 200
